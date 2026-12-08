@@ -1,19 +1,14 @@
-local InterfaceOptions_AddCategory = InterfaceOptions_AddCategory or function(frame, addOn, position)
+--shim: legacy InterfaceOptions_AddCategory only still exists on TBC/WotLK Classic-era clients (interface 20404 etc.);
+--every other supported client uses the modern Settings API, so emulate it
+local InterfaceOptions_AddCategory = InterfaceOptions_AddCategory or function(frame)
 	frame.OnCommit = frame.okay
 	frame.OnDefault = frame.default
 	frame.OnRefresh = frame.refresh
 
-	if frame.parent then
-		local category = Settings.GetCategory(frame.parent)
-		local subcategory, layout = Settings.RegisterCanvasLayoutSubcategory(category, frame, frame.name)
-		return subcategory, category
-	else
-		local category, layout = Settings.RegisterCanvasLayoutCategory(frame, frame.name, frame.name)
-		Settings.RegisterAddOnCategory(category)
-		return category
-	end
+	local category = Settings.RegisterCanvasLayoutCategory(frame, frame.name)
+	Settings.RegisterAddOnCategory(category)
+	return category
 end
-local InterfaceOptionsFrame_OpenToCategory = InterfaceOptionsFrame_OpenToCategory or Settings.OpenToCategory
 
 --default values for options saved between sessions
 local GarbageProtectorDBDefaults = {
@@ -110,7 +105,7 @@ handleUpdateAddOnMemoryUsageCheckButton:SetScript("OnLeave", function() GameTool
 _G[handleUpdateAddOnMemoryUsageCheckButton:GetName() .. "Text"]:SetText("Handle UpdateAddOnMemoryUsage calls")
 
 optionsMenu.name = "GarbageProtector"
-InterfaceOptions_AddCategory(optionsMenu)
+local garbageProtectorCategory = InterfaceOptions_AddCategory(optionsMenu)
 
 --handle PLAYER_ENTERING_WORLD events for initializing GUI options menu widget states at the right time
 --UI reload doesn't seem to fire ADDON_LOADED
@@ -133,7 +128,7 @@ _G["SLASH_GarbageProtector1"] = "/garbageprotector"
 _G["SLASH_GarbageProtector2"] = "/gp"
 _G["SLASH_GarbageProtector3"] = "/garbage"
 SlashCmdList["GarbageProtector"] = function(msg)
-	param1, param2, param3 = msg:match("([^%s,]*)[%s,]*([^%s,]*)[%s,]*([^%s,]*)[%s,]*")
+	local param1, param2, param3 = msg:match("([^%s,]*)[%s,]*([^%s,]*)[%s,]*([^%s,]*)[%s,]*")
 	--print("Parameters passed were: "..tostring(param1).." "..tostring(param2).." "..tostring(param3))
 	if param1 == "toggle" or param1 == "release" then
 		ToggleGarbageProtector(nil, true)
@@ -158,16 +153,8 @@ SlashCmdList["GarbageProtector"] = function(msg)
 			ToggleHandleUpdateAddOnMemoryUsage(nil, true)
 		end
 	elseif (param1 == "") then
-		if Settings and Settings.OpenToCategory then
-			local categoryID
-			local categoryName = C_AddOns.GetAddOnMetadata("!!!GarbageProtector", "Title")
-			for _, category in next, SettingsPanel:GetAllCategories() do
-				if category.name == categoryName then
-					assert(not categoryID, 'found multiple instances of the same category')
-					categoryID = category:GetID()
-				end
-			end
-			Settings.OpenToCategory(categoryID)
+		if garbageProtectorCategory then
+			Settings.OpenToCategory(garbageProtectorCategory:GetID())
 		else
 			if not InterfaceAddOnsList_Update then
 				InterfaceOptionsFrame_OpenToCategory(optionsMenu)
